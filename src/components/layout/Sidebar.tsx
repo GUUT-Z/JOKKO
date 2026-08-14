@@ -1,3 +1,4 @@
+import NavItem from "./NavItem";
 import { 
     LayoutDashboard,
     Package, 
@@ -26,66 +27,19 @@ function Sidebar(){
             </div>
 
             {/* NAVIGATION */}
-            <nav className="flex-1 px-4 py-6">
+            <nav className="mt-auto">
                 <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                     Principal
                 </p>
 
-                <a href="/dashboard" 
-                className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-                >
-                    <LayoutDashboard size={19} />
-                    <span>Tableau de bord</span>
-                </a>
-
-                <a href="/products" 
-                className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-                >
-                    <Package size={19} />
-                    <span>Produits</span>
-                </a>
-
-                <a href="/inventory"
-                className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-                >
-                    <Boxes size={19} />
-                    <span>Inventaire</span>
-                </a> 
-
-                <a href="/sales"
-                className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-                >
-                    <ShoppingCart size={19} />
-                    <span>Ventes</span>
-                </a>
-
-                <a href="/purchases" 
-                className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-                >
-                    <Truck size={19} />
-                    <span>Achats</span>
-                </a>
-
-                <a href="/customers" 
-                className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-                >
-                    <Users size={19} />
-                    <span>Clients</span>
-                </a>
-
-                <a href="/suppliers"
-                className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-                >
-                    <Building2 size={19} />
-                    <span>Fournisseurs</span>
-                </a>
-
-                <a href="/reports" 
-                className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-                >
-                    <BarChart3 size={19} />
-                    <span>Rapports</span>
-                </a>
+                <NavItem icon={LayoutDashboard} label="Tableau de bord" path="/dashboard"/>
+                <NavItem icon={Package} label="Produits" path="/products" />
+                <NavItem icon={Boxes} label="Inventaire" path="/inventory" />
+                <NavItem icon={ShoppingCart} label="Ventes" path="/sales" />
+                <NavItem icon={Truck} label="Achats" path="/purchases" />
+                <NavItem icon={Users} label="Clients" path="/customers" />
+                <NavItem icon={Building2} label="Fournisseurs" path="/suppliers" />
+                <NavItem icon={BarChart3} label="Rapports" path="/reports" />
             </nav>
 
             <div className="px-4">
@@ -93,23 +47,13 @@ function Sidebar(){
                     Intelligence
                 </p>
 
-                <a href="/ai" 
-                className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-                >
-                    <Sparkles size={19} />
-                    <span>JOKKO Intelligence</span>
-                </a>
+                <NavItem icon={Sparkles} label="JOKKO Intelligence" path="/ai" />
             </div>
 
             <div className="mt-auto">
                 {/* PARAMETRES */}
                 <div className="border-t border-slate-100 p-4">
-                <a href="/settings" 
-                className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-                >
-                    <Settings size={19} />
-                    <span>Paramètres</span>
-                </a>
+                <NavItem icon={Settings} label="Paramètres" path="/settings" />
                 </div>
 
                 {/* PROFIL */}
