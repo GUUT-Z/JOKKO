@@ -1,13 +1,24 @@
-import { CircleDollarSign,
-        ShoppingCart,
-        Package,
-        AlertTriangle,
- } from "lucide-react";
+import { CircleDollarSign, ShoppingCart, Package, AlertTriangle,} from "lucide-react";
 
+import { useProducts } from "../../context/ProductContext";
 import StatCard  from "../../Dashboard/StatCard";
 import QuickAction from "../../Dashboard/QuickAction";
 
 function Dashboard() {
+    const {products} = useProducts();
+    const totalStock = products.reduce(
+        (total, product) => total + product.stock,
+        0
+    );
+    const stockAlerts = products.filter(
+        (product) => product.stock <= 20
+    ).length;
+    const lowStockProducts = products.filter(
+        (product) => product.stock <= 20
+    );
+    const totalCategories = new Set(
+        products.map((product) => product.category)
+    ).size;
     return(
         <div>
             {/* HEADER */}
@@ -30,7 +41,6 @@ function Dashboard() {
             {/* STATISTIQUES */}
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
                 {/* CA */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-5">
 
             {/* TITRE + ICÔNE */}
                 <StatCard
@@ -43,10 +53,10 @@ function Dashboard() {
                 description="vs mois dernier"
                 />
 
-            </div>
+            
 
                 {/* VENTES */}
-                <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                
                     <StatCard
                         title="Ventes"
                         value="248"
@@ -56,32 +66,31 @@ function Dashboard() {
                         trend="+8,2%"
                         description="vs mois dernier"
                     />
-                </div>
+                
 
                 {/* PRODUITS */}
-                <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                
                     <StatCard
                     title="Produits en stock"
-                    value="1542"
+                    value={String(totalStock)}
                     icon={Package}
                     iconBg="bg-purple-50"
                     iconColor="text-purple-600"
-                    trend="32 catégories"
+                    trend={`${totalCategories} catégorie${totalCategories > 1 ? "s" : ""}`}
                     />
-                </div>
+                
 
                 {/* ALERTES */}
-                <div className="rounded-2xl border border-slate-200 bg-white p-5">
                     <StatCard
                         title="Alertes stock"
-                        value="7"
+                        value={String(stockAlerts)}
                         icon={AlertTriangle}
                         iconBg="bg-amber-50"
                         iconColor="text-amber-600"
                         trend="Attention"
                         description="requise"
                     />
-                </div>
+                
             </div>
 
             {/* ACTIONS RAPIDES */}
@@ -199,31 +208,37 @@ function Dashboard() {
                     </div>
 
                     <div className="space-y-3 p-5">
-                        <div className="rounded-xl bg-amber-50 p-4">
-                            <p className="text-sm font-semibold text-amber-800">
-                                Stock faible
+                        {lowStockProducts.length === 0 ? (
+                            <p className="text-sm text-slate-500">
+                                Aucune alerte de stock.
                             </p>
+                        ): (
+                            lowStockProducts.map((product) => (
+                                <div key={product.id} 
+                                className={
+                                    product.stock <= 5 ? "rounded-xl bg-red-50 p-4" : "rounded-xl bg-amber-50 p-4"
+                                }>
+                                    <p className={product.stock <= 5
+                                        ? "text-sm font-semibold text-red-800" : "text-sm font-semibold text-amber-800"
+                                    }>
+                                        {product.stock <= 5
+                                        ? "Stock critique" : "Stock faible"}
+                                    </p>
 
-                            <p className="mt-1 text-xs text-amber-700">
-                                Riz parfumé - seulement 8 unités restantes.
-                            </p>
-                        </div>
-
-                        <div className="rounded-xl bg-red-50 p-4">
-                            <p className="text-sm font-semibold text-red-800">
-                                Stock critique
-                            </p>
-
-                            <p className="mt-1 text-xs text-red-700">
-                                Huile végétale - seulement 3 unités restantes.
-                            </p>
-                        </div>
-
-                        <div className="">
+                                    <p className={ product.stock <= 5
+                                        ? "mt-1 text-xs text-red-700" : "mt-1 text-xs text-amber-700"
+                                    }>
+                                        {product.name} - seulement {product.stock} unité
+                                        {product.stock > 1 ? "s": ""} restante
+                                        {product.stock > 1 ? "s" : ""}
+                                    </p>
+                                </div>
+                            ))
+                        )}
+                        <div>
                             <p className="text-sm font-semibold text-slate-700">
                                 Inventaire
                             </p>
-
                             <p className="mt-1 text-xs text-slate-500">
                                 12 produits doivent être vérifiés.
                             </p>
