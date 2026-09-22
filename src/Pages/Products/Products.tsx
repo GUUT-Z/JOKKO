@@ -1,22 +1,7 @@
 import { useState } from "react";
 import type { Product } from "../../data/products";
 import { useProducts } from "../../context/ProductContext";
-
-function getStockStatus(stock: number) {
-    if (stock === 0) {
-        return "Rupture de stock";
-    }
-
-    if (stock <= 5) {
-        return "Stock critique";
-    }
-
-    if (stock <= 20) {
-        return "Stock faible";
-    }
-
-    return "En stock";
-}
+import { getStockStatus } from "../../utils/stock";
 
 function getStatus(status: string) {
     if (status === "En stock") {
@@ -78,7 +63,6 @@ function Products() {
             category: category.trim(),
             stock: Number(stock),
             price: price.trim(),
-            status: getStockStatus(Number(stock)),
         };
 
         setProducts([...products, newProduct]);
@@ -422,10 +406,10 @@ function Products() {
                                         <td className="px-5 py-4">
                                             <span
                                                 className={`rounded-full px-3 py-1 text-xs font-semibold ${getStatus(
-                                                    product.status
+                                                    getStockStatus(product.stock)
                                                 )}`}
                                             >
-                                                {product.status}
+                                                {getStockStatus(product.stock)}
                                             </span>
                                         </td>
 

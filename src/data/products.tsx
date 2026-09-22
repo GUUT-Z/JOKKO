@@ -4,7 +4,6 @@ export interface Product {
     category: string;
     stock: number;
     price: string;
-    status: string;
 }
 
 export const initialProducts: Product[] = [
@@ -14,7 +13,6 @@ export const initialProducts: Product[] = [
         category: "Alimentaire",
         stock: 150,
         price: "15 000 FCFA",
-        status: "En stock",
     },
     {
         id: 2,
@@ -22,7 +20,6 @@ export const initialProducts: Product[] = [
         category: "Alimentaire",
         stock: 3,
         price: "8 500 FCFA",
-        status: "Stock critique",
     },
     {
         id: 3,
@@ -30,6 +27,5 @@ export const initialProducts: Product[] = [
         category: "Alimentaire",
         stock: 42,
         price: "7 000 FCFA",
-        status: "En stock",
     },
 ];

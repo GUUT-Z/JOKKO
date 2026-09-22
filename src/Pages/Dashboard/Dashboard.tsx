@@ -3,6 +3,7 @@ import { CircleDollarSign, ShoppingCart, Package, AlertTriangle,} from "lucide-r
 import { useProducts } from "../../context/ProductContext";
 import StatCard  from "../../Dashboard/StatCard";
 import QuickAction from "../../Dashboard/QuickAction";
+import { getStockAlert, getStockAlertStyle } from "../../utils/stock";
 
 function Dashboard() {
     const {products} = useProducts();
@@ -10,12 +11,10 @@ function Dashboard() {
         (total, product) => total + product.stock,
         0
     );
-    const stockAlerts = products.filter(
-        (product) => product.stock <= 20
-    ).length;
     const lowStockProducts = products.filter(
-        (product) => product.stock <= 20
+        (product) => getStockAlert(product.stock) !== null
     );
+    const stockAlerts = lowStockProducts.length;
     const totalCategories = new Set(
         products.map((product) => product.category)
     ).size;
@@ -213,27 +212,26 @@ function Dashboard() {
                                 Aucune alerte de stock.
                             </p>
                         ): (
-                            lowStockProducts.map((product) => (
+                            lowStockProducts.map((product) =>{
+                                const style = getStockAlertStyle(product.stock);            
+                               return (
                                 <div key={product.id} 
-                                className={
-                                    product.stock <= 5 ? "rounded-xl bg-red-50 p-4" : "rounded-xl bg-amber-50 p-4"
-                                }>
-                                    <p className={product.stock <= 5
-                                        ? "text-sm font-semibold text-red-800" : "text-sm font-semibold text-amber-800"
-                                    }>
-                                        {product.stock <= 5
-                                        ? "Stock critique" : "Stock faible"}
+                                className={`rounded-xl p-4 ${style.container}`}
+                                    >
+                                    <p className={`text-sm font-semibold ${style.title}`}
+                                    >
+                                        {getStockAlert(product.stock)}
                                     </p>
 
-                                    <p className={ product.stock <= 5
-                                        ? "mt-1 text-xs text-red-700" : "mt-1 text-xs text-amber-700"
-                                    }>
+                                    <p className={`mt-1 text-xs ${style.description}`}
+                                    >
                                         {product.name} - seulement {product.stock} unité
                                         {product.stock > 1 ? "s": ""} restante
                                         {product.stock > 1 ? "s" : ""}
                                     </p>
                                 </div>
-                            ))
+                            );
+                            })
                         )}
                         <div>
                             <p className="text-sm font-semibold text-slate-700">
