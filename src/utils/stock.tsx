@@ -1,4 +1,25 @@
+export function getStockStatusStyle(stock: number){
+    
+    const status = getStockStatus(stock);
+    if (status === "En stock") {
+        return "bg-emerald-50 text-emerald-600";
+    }
 
+    if (status === "Stock faible") {
+        return "bg-amber-50 text-amber-600";
+    }
+
+    if (status === "Stock critique") {
+        return "bg-red-50 text-red-600";
+    }
+
+    if (status === "Rupture de stock") {
+        return "bg-red-100 text-red-700";
+    }
+
+    return "bg-slate-100 text-slate-600";
+
+}
 export function getStockStatus(stock: number){
     if(stock === 0)
     {
@@ -62,3 +83,5 @@ export function getStockAlertStyle(stock: number){
         description: "text-slate-600",
     };
 }
+
+

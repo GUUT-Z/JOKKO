@@ -1,27 +1,7 @@
 import { useState } from "react";
 import type { Product } from "../../data/products";
 import { useProducts } from "../../context/ProductContext";
-import { getStockStatus } from "../../utils/stock";
-
-function getStatus(status: string) {
-    if (status === "En stock") {
-        return "bg-emerald-50 text-emerald-600";
-    }
-
-    if (status === "Stock faible") {
-        return "bg-amber-50 text-amber-600";
-    }
-
-    if (status === "Stock critique") {
-        return "bg-red-50 text-red-600";
-    }
-
-    if (status === "Rupture de stock") {
-        return "bg-red-100 text-red-700";
-    }
-
-    return "bg-slate-100 text-slate-600";
-}
+import { getStockStatus, getStockStatusStyle} from "../../utils/stock";
 
 function Products() {
     const {products, setProducts} = useProducts();
@@ -405,8 +385,8 @@ function Products() {
 
                                         <td className="px-5 py-4">
                                             <span
-                                                className={`rounded-full px-3 py-1 text-xs font-semibold ${getStatus(
-                                                    getStockStatus(product.stock)
+                                                className={`rounded-full px-3 py-1 text-xs font-semibold ${getStockStatusStyle(
+                                                    product.stock
                                                 )}`}
                                             >
                                                 {getStockStatus(product.stock)}
