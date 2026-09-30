@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { RotateCcw } from "lucide-react";
 import type { Product } from "../../data/products";
 import { useProducts } from "../../context/ProductContext";
 import { getStockStatus, getStockStatusStyle} from "../../utils/stock";
@@ -8,7 +9,18 @@ function Products() {
 
     const [search, setSearch] = useState("");
 
+    const [selectedCategory, setSelectedCategory] = useState("Toutes");
+
+    const [selectedStatus, setSelectedStatus] = useState("Tous");
+
+    const categories = [
+        "Toutes", 
+        ...new Set(products.map((product) => product.category)),
+    ];
+
     const [showForm, setShowForm] = useState(false);
+
+    const hasActiveFilters = search !== "" || selectedCategory !== "Toutes" || selectedStatus !== "Tous";
 
     const [editingProduct, setEditingProduct] =
         useState<Product | null>(null);
@@ -19,10 +31,15 @@ function Products() {
     const [price, setPrice] = useState("");
     const [error, setError] = useState("");
 
-    const filteredProducts = products.filter((product) =>
-        product.name.toLowerCase().includes(search.toLowerCase()) ||
-        product.category.toLowerCase().includes(search.toLowerCase())
-    );
+    const filteredProducts = products.filter((product) =>{
+        const matchesSearch = product.name.toLowerCase().includes(search.toLowerCase()) ||
+                              product.category.toLowerCase().includes(search.toLowerCase());
+        const matchesCategory = selectedCategory === "Toutes" || product.category === selectedCategory;
+        const productStatus = getStockStatus(product.stock);
+        const matchesStatus = selectedStatus === "Tous" || productStatus === selectedStatus;
+        
+        return matchesSearch && matchesCategory && matchesStatus;
+    });
 
     function handleAddProduct() {
         if (
@@ -38,7 +55,7 @@ function Products() {
         setError("");
 
         const newProduct: Product = {
-            id: products.length + 1,
+            id: products.length > 0 ? Math.max(...products.map((product) => product.id)) + 1 : 1,
             name: name.trim(),
             category: category.trim(),
             stock: Number(stock),
@@ -288,13 +305,51 @@ function Products() {
 
             {/* RECHERCHE */}
             <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-5">
-                <input
-                    type="text"
-                    placeholder="Rechercher un produit..."
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
-                />
+                <div className="flex flex-col gap-3 md:flex-row">
+                    <input
+                        type="text"
+                        placeholder="Rechercher un produit..."
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                    />
+                    <select
+                        value={selectedCategory}
+                        onChange={(e) => setSelectedCategory(e.target.value)}
+                        className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-700 outline-none focus:border-teal-500"
+                    >
+                        {categories.map((category) => (
+                            <option key={category} value={category}>
+                                {category}
+                            </option>
+                        ))}
+                    </select>
+                    
+                    <select
+                    value={selectedStatus}
+                    onChange={(e) => setSelectedStatus(e.target.value)}
+                    className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-700 outline-none focus:border-teal-500"
+                    >
+                        <option value="Tous">Tous les statuts</option>
+                        <option value="En stock">En stock</option>
+                        <option value="Stock faible">Stock faible</option>
+                        <option value="Stock critique">Stock critique</option>
+                        <option value="Rupture de stock">Rupture de stock</option>
+                    </select>
+                    {hasActiveFilters && (
+                        <button type="button"
+                        onClick={() => {
+                            setSearch("");
+                            setSelectedCategory("Toutes");
+                            setSelectedStatus("Tous");
+                        }}
+                        className="flex items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-slate-100 px-4 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-200 hover:text-slate-800"
+                        >
+                            <RotateCcw size={16} />
+                            Réinitialiser
+                        </button>
+                    )}
+                </div>
             </div>
 
             {/* LISTE DES PRODUITS */}

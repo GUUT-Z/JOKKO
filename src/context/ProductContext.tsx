@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useState } from "react";
+import React, { createContext, useContext, useEffect, useState, } from "react";
 import { initialProducts, type Product } from "../data/products";
+
 
 interface ProductContextType{
     products: Product[];
@@ -15,13 +16,23 @@ export function ProductProvider({
 }:{
     children: React.ReactNode;
 })  {
-    const [products, setProducts]=
-    useState<Product[]>(initialProducts);
-    return(
-        <ProductContext.Provider value= {{ products, setProducts}}>
-            {children}
-        </ProductContext.Provider>
-    );
+    const [products, setProducts]= useState<Product[]>(() => {
+        const savedProducts = localStorage.getItem("products");
+        
+        if(savedProducts){
+            return JSON.parse(savedProducts);
+        }
+        return initialProducts;
+    });
+
+    useEffect(() => {
+            localStorage.setItem("products", JSON.stringify(products));
+        }, [products]);
+        return(
+            <ProductContext.Provider value={{products, setProducts}}>
+                {children}
+            </ProductContext.Provider>
+        );
 }
 
 export function useProducts(){
