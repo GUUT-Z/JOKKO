@@ -1,46 +1,25 @@
-import React, { createContext, useContext, useEffect, useState, } from "react";
-import { initialProducts, type Product } from "../data/products";
-
-
-interface ProductContextType{
-    products: Product[];
-    setProducts: React.Dispatch<React.SetStateAction<Product[]>>;
-}
-
-const ProductContext = createContext<ProductContextType | undefined>(
-    undefined
-);
+import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
+import { initialProducts, productSchema, type Product } from "../data/products";
+import { ProductContext } from "./product-context";
+import { readStoredArray, writeStoredArray } from "../utils/storage";
 
 export function ProductProvider({
     children,
-}:{
-    children: React.ReactNode;
-})  {
-    const [products, setProducts]= useState<Product[]>(() => {
-        const savedProducts = localStorage.getItem("products");
-        
-        if(savedProducts){
-            return JSON.parse(savedProducts);
-        }
-        return initialProducts;
+}: {
+    children: ReactNode;
+}) {
+    const [products, setProducts] = useState<Product[]>(() => {
+        return readStoredArray("products", productSchema, initialProducts);
     });
 
     useEffect(() => {
-            localStorage.setItem("products", JSON.stringify(products));
-        }, [products]);
-        return(
-            <ProductContext.Provider value={{products, setProducts}}>
-                {children}
-            </ProductContext.Provider>
-        );
-}
+        writeStoredArray("products", productSchema, products);
+    }, [products]);
 
-export function useProducts(){
-    const context = useContext(ProductContext);
-    if(!context){
-        throw new Error(
-            "useProducts doit être utilisé dans ProductProvider"
-        );
-    }
-    return context;
+    return (
+        <ProductContext.Provider value={{ products, setProducts }}>
+            {children}
+        </ProductContext.Provider>
+    );
 }

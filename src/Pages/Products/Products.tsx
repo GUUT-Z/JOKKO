@@ -1,26 +1,52 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
+import { useLocation } from "react-router-dom";
 import { RotateCcw } from "lucide-react";
-import type { Product } from "../../data/products";
-import { useProducts } from "../../context/ProductContext";
+import { productSchema, type Product } from "../../data/products";
+import { useProducts } from "../../context/useProducts";
+import { useAuth } from "../../context/useAuth";
 import { getStockStatus, getStockStatusStyle} from "../../utils/stock";
+import { stockMovementSchema, type StockMovement } from "../../data/stockMovements";
+import { readStoredArray, writeStoredArray, writeStoredCollections } from "../../utils/storage";
+
+function normalizeSearch(value: string) {
+    return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("fr");
+}
+
+function getProductSearch(state: unknown) {
+    if (!state || typeof state !== "object" || !("productSearch" in state)) {
+        return "";
+    }
+
+    return typeof state.productSearch === "string" ? state.productSearch.slice(0, 100) : "";
+}
 
 function Products() {
+    const location = useLocation();
     const {products, setProducts} = useProducts();
+    const { canEdit } = useAuth();
+    const [movements, setMovements] = useState<StockMovement[]>(() => readStoredArray("stockMovements", stockMovementSchema, []));
+    useEffect(() => { writeStoredArray("stockMovements", stockMovementSchema, movements); }, [movements]);
 
-    const [search, setSearch] = useState("");
+    const [searchState, setSearchState] = useState(() => ({
+        locationKey: location.key,
+        value: getProductSearch(location.state),
+    }));
+    const search = searchState.locationKey === location.key
+        ? searchState.value
+        : getProductSearch(location.state);
 
-    const [selectedCategory, setSelectedCategory] = useState("Toutes");
+    const [selectedCategory, setSelectedCategory] = useState("");
 
-    const [selectedStatus, setSelectedStatus] = useState("Tous");
+    const [selectedStatus, setSelectedStatus] = useState("");
 
     const categories = [
-        "Toutes", 
         ...new Set(products.map((product) => product.category)),
-    ];
+    ].sort((first, second) => first.localeCompare(second, "fr"));
 
     const [showForm, setShowForm] = useState(false);
 
-    const hasActiveFilters = search !== "" || selectedCategory !== "Toutes" || selectedStatus !== "Tous";
+    const hasActiveFilters = search !== "" || selectedCategory !== "" || selectedStatus !== "";
 
     const [editingProduct, setEditingProduct] =
         useState<Product | null>(null);
@@ -31,38 +57,61 @@ function Products() {
     const [price, setPrice] = useState("");
     const [error, setError] = useState("");
 
+    function validateProductForm() {
+        if (!name.trim() || !category.trim() || !stock.trim() || !price.trim()) {
+            return "Veuillez remplir tous les champs.";
+        }
+        if (name.trim().length > 120 || category.trim().length > 60 || price.trim().length > 40) {
+            return "Un champ dépasse la longueur maximale autorisée.";
+        }
+        const stockValue = Number(stock);
+        if (!Number.isSafeInteger(stockValue) || stockValue < 0 || stockValue > 1_000_000_000) {
+            return "Le stock doit être un nombre entier positif valide.";
+        }
+        return "";
+    }
+
+    const normalizedSearch = normalizeSearch(search.trim());
     const filteredProducts = products.filter((product) =>{
-        const matchesSearch = product.name.toLowerCase().includes(search.toLowerCase()) ||
-                              product.category.toLowerCase().includes(search.toLowerCase());
-        const matchesCategory = selectedCategory === "Toutes" || product.category === selectedCategory;
+        const matchesSearch = normalizeSearch(product.name).includes(normalizedSearch) ||
+                              normalizeSearch(product.category).includes(normalizedSearch);
+        const matchesCategory = selectedCategory === "" || product.category === selectedCategory;
         const productStatus = getStockStatus(product.stock);
-        const matchesStatus = selectedStatus === "Tous" || productStatus === selectedStatus;
+        const matchesStatus = selectedStatus === "" || productStatus === selectedStatus;
         
         return matchesSearch && matchesCategory && matchesStatus;
     });
 
-    function handleAddProduct() {
-        if (
-            !name.trim() ||
-            !category.trim() ||
-            !stock ||
-            !price.trim()
-        ) {
-            setError("Veuillez remplir tous les champs.");
+    async function handleAddProduct() {
+        if (products.length >= 10_000) {
+            setError("La limite de produits enregistrés est atteinte.");
+            return;
+        }
+        const validationError = validateProductForm();
+        if (validationError) {
+            setError(validationError);
             return;
         }
 
-        setError("");
-
-        const newProduct: Product = {
-            id: products.length > 0 ? Math.max(...products.map((product) => product.id)) + 1 : 1,
+        const result = productSchema.safeParse({
+            id: 1,
             name: name.trim(),
             category: category.trim(),
             stock: Number(stock),
             price: price.trim(),
-        };
+        });
+        if (!result.success) {
+            setError("Les informations du produit ne sont pas valides.");
+            return;
+        }
 
-        setProducts([...products, newProduct]);
+        setError("");
+        const nextId = products.reduce((maximum, product) => Math.max(maximum, product.id), 0) + 1;
+        const newProduct = { ...result.data, id: nextId };
+        const nextProducts = [...products, newProduct];
+        const nextMovements = newProduct.stock > 0 ? [{ id: `M-${crypto.randomUUID()}`, productId: nextId, productName: newProduct.name, type: "adjustment" as const, delta: newProduct.stock, reason: "Stock initial du produit", date: new Date().toISOString() }, ...movements] : movements;
+        if (!await writeStoredCollections({ products: nextProducts, stockMovements: nextMovements })) { setError("Le produit n’a pas pu être enregistré sur le serveur."); return; }
+        setProducts(nextProducts); setMovements(nextMovements);
 
         setName("");
         setCategory("");
@@ -71,34 +120,33 @@ function Products() {
         setShowForm(false);
     }
 
-    function handleEditProduct() {
-        if (
-            !editingProduct ||
-            !name.trim() ||
-            !category.trim() ||
-            !stock ||
-            !price.trim()
-        ) {
-            setError("Veuillez remplir tous les champs.");
+    async function handleEditProduct() {
+        if (!editingProduct) return;
+        const validationError = validateProductForm();
+        if (validationError) {
+            setError(validationError);
+            return;
+        }
+
+        const result = productSchema.safeParse({
+            id: editingProduct.id,
+            name: name.trim(),
+            category: category.trim(),
+            stock: Number(stock),
+            price: price.trim(),
+        });
+        if (!result.success) {
+            setError("Les informations du produit ne sont pas valides.");
             return;
         }
 
         setError("");
 
-        const updatedProducts = products.map((product) =>
-            product.id === editingProduct.id
-                ? {
-                      ...product,
-                      name: name.trim(),
-                      category: category.trim(),
-                      stock: Number(stock),
-                      price: price.trim(),
-                      status: getStockStatus(Number(stock)),
-                  }
-                : product
-        );
-
-        setProducts(updatedProducts);
+        const nextProducts = products.map((product) => product.id === editingProduct.id ? result.data : product);
+        const delta = result.data.stock - editingProduct.stock;
+        const nextMovements = delta === 0 ? movements : [{ id: `M-${crypto.randomUUID()}`, productId: result.data.id, productName: result.data.name, type: "adjustment" as const, delta, reason: "Modification de la fiche produit", date: new Date().toISOString() }, ...movements];
+        if (!await writeStoredCollections({ products: nextProducts, stockMovements: nextMovements })) { setError("Les modifications n’ont pas pu être enregistrées sur le serveur."); return; }
+        setProducts(nextProducts); setMovements(nextMovements);
 
         setEditingProduct(null);
         setName("");
@@ -108,7 +156,7 @@ function Products() {
         setShowForm(false);
     }
 
-    function handleDeleteProduct(id: number) {
+    async function handleDeleteProduct(id: number) {
         const confirmed = window.confirm(
             "Voulez-vous vraiment supprimer ce produit ?"
         );
@@ -117,9 +165,12 @@ function Products() {
             return;
         }
 
-        setProducts(
-            products.filter((product) => product.id !== id)
-        );
+        const deleted = products.find((product) => product.id === id);
+        if (!deleted) return;
+        const nextProducts = products.filter((product) => product.id !== id);
+        const nextMovements = deleted.stock > 0 ? [{ id: `M-${crypto.randomUUID()}`, productId: deleted.id, productName: deleted.name, type: "adjustment" as const, delta: -deleted.stock, reason: "Produit supprimé du catalogue", date: new Date().toISOString() }, ...movements] : movements;
+        if (!await writeStoredCollections({ products: nextProducts, stockMovements: nextMovements })) { setError("La suppression n’a pas pu être enregistrée sur le serveur."); return; }
+        setProducts(nextProducts); setMovements(nextMovements);
     }
 
     function handleEditClick(product: Product) {
@@ -145,6 +196,12 @@ function Products() {
         setError("");
     }
 
+    async function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        if (editingProduct) await handleEditProduct();
+        else await handleAddProduct();
+    }
+
     return (
         <div>
 
@@ -160,7 +217,7 @@ function Products() {
                     </p>
                 </div>
 
-                <button
+                {canEdit && <button
                     type="button"
                     onClick={() => {
                         setEditingProduct(null);
@@ -174,12 +231,12 @@ function Products() {
                     className="rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-700"
                 >
                     + Ajouter un produit
-                </button>
+                </button>}
             </div>
 
             {/* FORMULAIRE */}
-            {showForm && (
-                <div className="mb-6 rounded-2xl border border-slate-200 bg-white p-5">
+            {canEdit && showForm && (
+                <form onSubmit={handleFormSubmit} className="mb-6 rounded-2xl border border-slate-200 bg-white p-5">
 
                     <div className="mb-5">
                         <h2 className="font-semibold text-slate-800">
@@ -205,9 +262,12 @@ function Products() {
 
                             <input
                                 type="text"
+                                required
+                                maxLength={120}
+                                autoComplete="off"
                                 placeholder="Ex : Riz parfumé"
                                 value={name}
-                                onChange={(e) => setName(e.target.value)}
+                                onChange={(e) => { setName(e.target.value); setError(""); }}
                                 className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
                             />
                         </div>
@@ -220,11 +280,12 @@ function Products() {
 
                             <input
                                 type="text"
+                                required
+                                maxLength={60}
+                                autoComplete="off"
                                 placeholder="Ex : Alimentaire"
                                 value={category}
-                                onChange={(e) =>
-                                    setCategory(e.target.value)
-                                }
+                                onChange={(e) => { setCategory(e.target.value); setError(""); }}
                                 className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
                             />
                         </div>
@@ -238,11 +299,12 @@ function Products() {
                             <input
                                 type="number"
                                 min="0"
+                                max="1000000000"
+                                step="1"
+                                required
                                 placeholder="Ex : 50"
                                 value={stock}
-                                onChange={(e) =>
-                                    setStock(e.target.value)
-                                }
+                                onChange={(e) => { setStock(e.target.value); setError(""); }}
                                 className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
                             />
                         </div>
@@ -255,11 +317,12 @@ function Products() {
 
                             <input
                                 type="text"
+                                required
+                                maxLength={40}
+                                autoComplete="off"
                                 placeholder="Ex : 15 000 FCFA"
                                 value={price}
-                                onChange={(e) =>
-                                    setPrice(e.target.value)
-                                }
+                                onChange={(e) => { setPrice(e.target.value); setError(""); }}
                                 className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
                             />
                         </div>
@@ -269,7 +332,7 @@ function Products() {
                     <div className="mt-5 flex items-center justify-between">
 
                         {error ? (
-                            <p className="text-sm font-medium text-red-600">
+                            <p role="alert" className="text-sm font-medium text-red-600">
                                 {error}
                             </p>
                         ) : (
@@ -286,12 +349,7 @@ function Products() {
                             </button>
 
                             <button
-                                type="button"
-                                onClick={
-                                    editingProduct
-                                        ? handleEditProduct
-                                        : handleAddProduct
-                                }
+                                type="submit"
                                 className="rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-700"
                             >
                                 {editingProduct
@@ -300,24 +358,31 @@ function Products() {
                             </button>
                         </div>
                     </div>
-                </div>
+                </form>
             )}
 
             {/* RECHERCHE */}
             <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-5">
                 <div className="flex flex-col gap-3 md:flex-row">
                     <input
-                        type="text"
+                        type="search"
+                        maxLength={100}
                         placeholder="Rechercher un produit..."
+                        aria-label="Rechercher un produit par nom ou catégorie"
                         value={search}
-                        onChange={(e) => setSearch(e.target.value)}
+                        onChange={(e) => setSearchState({
+                            locationKey: location.key,
+                            value: e.target.value.slice(0, 100),
+                        })}
                         className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
                     />
                     <select
                         value={selectedCategory}
                         onChange={(e) => setSelectedCategory(e.target.value)}
+                        aria-label="Filtrer par catégorie"
                         className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-700 outline-none focus:border-teal-500"
                     >
+                        <option value="">Toutes les catégories</option>
                         {categories.map((category) => (
                             <option key={category} value={category}>
                                 {category}
@@ -328,9 +393,10 @@ function Products() {
                     <select
                     value={selectedStatus}
                     onChange={(e) => setSelectedStatus(e.target.value)}
+                    aria-label="Filtrer par statut de stock"
                     className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-700 outline-none focus:border-teal-500"
                     >
-                        <option value="Tous">Tous les statuts</option>
+                        <option value="">Tous les statuts</option>
                         <option value="En stock">En stock</option>
                         <option value="Stock faible">Stock faible</option>
                         <option value="Stock critique">Stock critique</option>
@@ -339,9 +405,9 @@ function Products() {
                     {hasActiveFilters && (
                         <button type="button"
                         onClick={() => {
-                            setSearch("");
-                            setSelectedCategory("Toutes");
-                            setSelectedStatus("Tous");
+                            setSearchState({ locationKey: location.key, value: "" });
+                            setSelectedCategory("");
+                            setSelectedStatus("");
                         }}
                         className="flex items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-slate-100 px-4 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-200 hover:text-slate-800"
                         >
@@ -400,9 +466,7 @@ function Products() {
                                     Statut
                                 </th>
 
-                                <th className="px-5 py-3 font-semibold text-slate-600">
-                                    Actions
-                                </th>
+                                {canEdit && <th className="px-5 py-3 font-semibold text-slate-600">Actions</th>}
                             </tr>
                         </thead>
 
@@ -410,7 +474,7 @@ function Products() {
                             {filteredProducts.length === 0 ? (
                                 <tr>
                                     <td
-                                        colSpan={6}
+                                        colSpan={canEdit ? 6 : 5}
                                         className="px-5 py-10 text-center text-sm text-slate-500"
                                     >
                                         Aucun produit trouvé.
@@ -438,7 +502,7 @@ function Products() {
                                             {product.price}
                                         </td>
 
-                                        <td className="px-5 py-4">
+                                        {canEdit && <td className="px-5 py-4">
                                             <span
                                                 className={`rounded-full px-3 py-1 text-xs font-semibold ${getStockStatusStyle(
                                                     product.stock
@@ -446,13 +510,14 @@ function Products() {
                                             >
                                                 {getStockStatus(product.stock)}
                                             </span>
-                                        </td>
+                                        </td>}
 
                                         <td className="px-5 py-4">
                                             <div className="flex items-center gap-3">
 
                                                 <button
                                                     type="button"
+                                                    aria-label={`Modifier ${product.name}`}
                                                     onClick={() =>
                                                         handleEditClick(product)
                                                     }
@@ -463,6 +528,7 @@ function Products() {
 
                                                 <button
                                                     type="button"
+                                                    aria-label={`Supprimer ${product.name}`}
                                                     onClick={() =>
                                                         handleDeleteProduct(
                                                             product.id

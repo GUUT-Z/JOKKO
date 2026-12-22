@@ -1,3 +1,13 @@
+import { z } from "zod";
+
+export const productSchema = z.object({
+    id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+    name: z.string().trim().min(1).max(120),
+    category: z.string().trim().min(1).max(60),
+    stock: z.number().int().min(0).max(1_000_000_000),
+    price: z.string().trim().min(1).max(40),
+});
+
 export interface Product {
     id: number;
     name: string;
